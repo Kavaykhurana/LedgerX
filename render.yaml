@@ -1,0 +1,27 @@
+databases:
+  - name: ledgerx-db
+    region: singapore
+    plan: free
+    databaseName: ledgerx
+    ipAllowList: []
+services:
+  - type: web
+    name: ledgerx-kavay
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /api/auth/options
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx240m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+      - key: LEDGER_SECRET
+        generateValue: true
+      - key: PGHOST
+        fromDatabase: {name: ledgerx-db, property: host}
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase: {name: ledgerx-db, property: user}
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase: {name: ledgerx-db, property: password}

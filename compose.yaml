@@ -1,0 +1,117 @@
+services:
+  secrets:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        chown 1000 /broker
+        for name in spring.datasource.password ledger.secret grafana; do
+          test -s /keys/$$name || head -c 48 /dev/urandom | base64 | tr -d '\n' > /keys/$$name
+        done
+        cp /keys/grafana /grafana/admin
+    volumes: [keys:/keys, broker:/broker, grafana:/grafana]
+  postgres:
+    image: postgres:16-alpine
+    depends_on:
+      secrets: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_DB: ledgerx
+      POSTGRES_USER: ledgerx
+      POSTGRES_PASSWORD_FILE: /keys/spring.datasource.password
+    volumes:
+      - data:/var/lib/postgresql/data
+      - keys:/keys:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ledgerx", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  kafka:
+    depends_on:
+      secrets: {condition: service_completed_successfully}
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs/data
+    volumes: [broker:/tmp/kraft-combined-logs]
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 15s
+      timeout: 12s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  app:
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CONFIG_IMPORT: configtree:/keys/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledgerx
+      SPRING_DATASOURCE_USERNAME: ledgerx
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_DATA_REDIS_HOST: redis
+      LEDGER_REDIS: "true"
+      LEDGER_EVENTS: "true"
+      LEDGER_SECURE_COOKIE: "false"
+    volumes: [keys:/keys:ro]
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:19091:9091"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9091/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:19090:9090"]
+    volumes: [./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+  grafana:
+    image: grafana/grafana:12.3.1
+    depends_on:
+      secrets: {condition: service_completed_successfully}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /grafana/admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ledgerx.json
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - grafana:/grafana:ro
+      - ./ops/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./ops/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./ops/ledgerx.json:/var/lib/grafana/dashboards/ledgerx.json:ro
+  k6:
+    image: grafana/k6:1.4.2
+    profiles: [test]
+    depends_on:
+      app: {condition: service_healthy}
+    volumes: [./ops:/scripts:ro]
+    environment:
+      BASE_URL: http://app:8080
+    command: run /scripts/load.js
+volumes:
+  data:
+  keys:
+  broker:
+  grafana:
