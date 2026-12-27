@@ -88,7 +88,7 @@ curl -fsS http://localhost:18080/api/payments \
   -d "{\"kind\":\"DEPOSIT\",\"accountId\":\"$ACCOUNT\",\"amount\":100.00}"
 ```
 
-BCrypt protects passwords. JWTs expire after five minutes. The HttpOnly SameSite Strict refresh cookie rotates within a seven-day family. Reusing a spent token revokes its family. Production enables Secure cookies. API access is same-origin and stateless. Staff cannot use customer endpoints. Correlation IDs connect responses to structured request logs. Per-IP limits are 30 login/registration attempts and 600 other API requests per minute. Treat the management port as private.
+BCrypt protects passwords. JWTs expire after five minutes. The HttpOnly SameSite Strict refresh cookie rotates within a seven-day family, or two hours for demo sessions. Reusing a spent token revokes its family. Production enables Secure cookies. API access is same-origin and stateless. Staff cannot use customer endpoints. Correlation IDs connect responses to structured request logs. Per-IP limits are 30 combined login, registration and demo session requests and 600 other API requests per minute. Treat the management port as private.
 
 Optional Google OIDC requires client credentials and a registered callback at `/login/oauth2/code/google` on the application origin. Configure both Google variables from [.env.example](.env.example) in the app process. Do not commit secrets. OAuth accounts are matched by Google subject, never silently linked to a password account.
 
