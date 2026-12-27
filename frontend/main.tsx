@@ -146,6 +146,11 @@ function App() {
         >
           {signup ? "Back to sign in" : "Create a profile"}
         </button>
+        {!signup && (
+          <button className="demo" type="button" disabled={busy} onClick={() => sign("demo", {})}>
+            Explore demo accounts →
+          </button>
+        )}
         <small>Simulation only. Never enter banking credentials.</small>
       </form>
     </main>
@@ -311,6 +316,21 @@ function Workspace({
   const filtered = payments.filter(
     (p) => !filter || filter === p.accountId || filter === p.targetId,
   );
+  const own = (id: string) => accounts.some(a => a.id === id);
+  function direction(p: Payment) {
+    if (p.kind === "DEPOSIT") return 1;
+    if (p.kind === "EXTERNAL" || p.kind === "WITHDRAWAL") return -1;
+    if (p.kind === "TRANSFER") return Number(own(p.targetId)) - Number(own(p.accountId));
+    return 0;
+  }
+  const weeks = [0, 0, 0, 0];
+  for (const p of payments) {
+    const week = 3 - Math.floor((Date.now() - Date.parse(p.createdAt)) / 604800000);
+    if (week >= 0 && week < 4 && p.status === "POSTED" && direction(p) < 0)
+      weeks[week] += Math.round(p.amount * 100);
+  }
+  const peak = Math.max(...weeks);
+  const upcoming = schedules.find(s => s.status === "ACTIVE");
   const history = (rows: Payment[]) =>
     rows.length ? (
       rows.map((p) => (
@@ -329,7 +349,9 @@ function Workspace({
             {p.reference && <small>{p.reference}</small>}
             {!customer && <small>{p.id}</small>}
           </div>
-          <strong>{money(p.amount)}</strong>
+          <strong className={direction(p) > 0 ? "credit" : ""}>
+            {direction(p) > 0 ? "+" : direction(p) < 0 ? "−" : ""}{money(p.amount)}
+          </strong>
           {customer &&
             p.status === "POSTED" &&
             (p.kind !== "TRANSFER" ||
@@ -405,7 +427,9 @@ function Workspace({
         <div className="heading">
           <h1>{page}</h1>
           <small>
-            {user.email} · {label(user.role)} · Simulation
+            {user.email.endsWith("@example.invalid") && user.email.startsWith("demo+")
+              ? "Aarav Mehta · Demo profile · Simulated funds"
+              : user.email + " · " + label(user.role) + " · Simulation"}
           </small>
         </div>
         {signError && <p role="alert">{signError}</p>}
@@ -462,8 +486,28 @@ function Workspace({
                       )}
                     </div>
                   </div>
-                  {illustration}
+                  {peak ? (
+                    <div className="spending">
+                      <small>Money out · Last 28 days</small>
+                      <h3>{money(weeks.reduce((a,b) => a+b, 0) / 100)}</h3>
+                      <div className="bars">
+                        {weeks.map((amount, i) => (
+                          <div key={i}>
+                            <small>{money(amount / 100)}</small>
+                            <div style={{height: 2 + 54 * amount / peak}} />
+                            <small>{i === 3 ? "Last 7 days" : (3-i) + "w ago"}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : illustration}
                 </section>
+                {upcoming && (
+                  <button className="upcoming" onClick={() => go("Schedules")}>
+                    <CalendarClock /> Next payment · {name(upcoming.targetId)} · {date(upcoming.nextRun)}
+                    <strong>{money(upcoming.amount)} →</strong>
+                  </button>
+                )}
                 <div className="heading">
                   <h2>Accounts</h2>
                   {!!accounts.length && newAccount}

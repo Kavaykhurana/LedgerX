@@ -6,7 +6,9 @@ A banking simulator for studying concurrent transfers, double-entry accounting a
 
 [Desktop](docs/dashboard.png) · [Mobile](docs/mobile.png) · [Architecture decisions](docs/decisions.md) · [Interview guide](docs/interview.md) · [Benchmark output](docs/benchmark.txt)
 
-![Two accounts after an internal transfer](docs/dashboard.png)
+Choose **Explore demo accounts** for a separate two-hour session with three accounts, 16 fictional payments, four beneficiaries and two upcoming transfers. Demo ledger records persist after logout. Ordinary registrations start empty.
+
+![Demo dashboard with spending and savings](docs/dashboard.png)
 
 ## Run locally
 
@@ -103,7 +105,7 @@ docker compose up -d --build --wait
 docker compose run --rm --no-deps k6
 ```
 
-Eight JUnit 5 tests cover concurrent overspending, journal balance, rollback, replay, staff roles, refresh reuse, throttling, authorization, scheduled execution, reconciliation, fallback analysis and mocked broker/database failures. Mockito isolates failed sends and consumer errors. Two Playwright projects exercise registration, deposits, overdraft rejection, transfer, refund, session restoration, CSV download and logout on desktop and a 375 px viewport.
+Nine JUnit 5 tests cover concurrent overspending, journal balance, rollback, replay, staff roles, refresh reuse, throttling, authorization, scheduled execution, reconciliation, fallback analysis and mocked broker/database failures. Mockito isolates failed sends and consumer errors. Two Playwright projects exercise registration, deposits, overdraft rejection, transfer, refund, session restoration, CSV download and logout on desktop and a 375 px viewport.
 
 ### Measured local results
 

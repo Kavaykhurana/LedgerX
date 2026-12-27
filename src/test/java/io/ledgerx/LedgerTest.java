@@ -76,6 +76,19 @@ class LedgerTest {
         return mapper.readTree(response.body()).get(key).asString();
     }
 
+    @Test void demoSessionsHaveIndependentBalancedLedgers() throws Exception {
+        String first = field(call("auth/demo", null, Map.of(), 200), "accessToken");
+        String second = field(call("auth/demo", null, Map.of(), 200), "accessToken");
+        var accounts = mapper.readTree(call("accounts", first, null, 200).body());
+        assertEquals(3, accounts.size());
+        String account = accounts.get(0).get("id").asString();
+        assertFalse(call("accounts", second, null, 200).body().contains(account));
+        call("payments", second, Map.of("kind","WITHDRAWAL","accountId",account,"amount",10),
+                400,"Idempotency-Key",UUID.randomUUID().toString());
+        assertEquals(16, mapper.readTree(call("payments",first,null,200).body()).size());
+        assertEquals(0,ledger.discrepancies());
+    }
+
     @Test void rotationRevokesDescendantsAndRejectsCrossOrigin() throws Exception {
         var credentials = Map.of("email",UUID.randomUUID()+"@example.org","password",UUID.randomUUID().toString());
         var initial = call("auth/register",null,credentials,200);

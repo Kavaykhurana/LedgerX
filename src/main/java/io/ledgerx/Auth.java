@@ -30,18 +30,25 @@ class Auth {
     record Session(String accessToken, String email, String role) {}
     private final JdbcTemplate db;
     private final JwtEncoder encoder;
+    private final Demo demo;
     private final boolean secure;
     private final boolean google;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
     private final String dummy = bcrypt.encode(UUID.randomUUID().toString());
     private final SecureRandom random = new SecureRandom();
 
-    Auth(JdbcTemplate db, JwtEncoder encoder, @Value("${ledger.secure-cookie:false}") boolean secure,
+    Auth(JdbcTemplate db, Demo demo, JwtEncoder encoder, @Value("${ledger.secure-cookie:false}") boolean secure,
          ObjectProvider<ClientRegistrationRepository> clients) {
         this.db = db;
+        this.demo = demo;
         this.encoder = encoder;
         this.secure = secure;
         this.google = clients.getIfAvailable() != null && clients.getObject().findByRegistrationId("google") != null;
+    }
+
+    @PostMapping(value="/demo", consumes="application/json")
+    Session demo(HttpServletResponse response) {
+        return issue(demo.create(), UUID.randomUUID(), Instant.now().plus(Duration.ofHours(2)), response);
     }
 
     @GetMapping("/options")

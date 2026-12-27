@@ -387,3 +387,21 @@ dialog::backdrop {
     transition: none;
   }
 }
+button.demo {
+  background: #fff3d2;
+  color: #563a04;
+  font-weight: 600;
+}
+button.demo:hover { background: #ffe8a3; }
+.credit { color: #126243; }
+.hero > .spending { width: min(100%, 400px); max-width: 100%; }
+.spending h3 { margin: 2px 0 10px; }
+.bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: end; text-align: center; }
+.bars small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.bars > div > div { background: #9dd1ff; border-radius: 4px 4px 0 0; margin: 4px 0; }
+.bars > div:last-child > div { background: var(--blue); }
+button.upcoming { flex-wrap: wrap; justify-content: flex-start; text-align: left; padding: 14px 18px; }
+.upcoming strong { margin-left: auto; }
+@media (max-width: 1120px) {
+  .hero > .spending { width: 100%; border-top: var(--rule); padding-top: 16px; }
+}

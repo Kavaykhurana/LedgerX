@@ -83,3 +83,19 @@ test("register, fund, reject overdraft, transfer, refund, export and sign out", 
   await click("Sign out");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
+
+test("explore a funded demo and inspect upcoming payments", async ({page}, info) => {
+  await page.goto("/");
+  await page.getByRole("button", {name:/Explore demo/}).click();
+  await expect(page.locator(".hero h2")).toHaveText("₹66,337.70", {timeout:15000});
+  await expect(page.locator(".account")).toHaveCount(3);
+  await expect(page.locator(".bars > div")).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  if (process.env.DEMO_CAPTURE) await page.screenshot({path: "../docs/" + (info.project.name === "mobile" ? "mobile" : "dashboard") + ".png", fullPage:true});
+  await page.locator(".upcoming").click();
+  await expect(page.getByRole("button", {name:"Cancel", exact:true})).toHaveCount(2);
+  await page.getByRole("button", {name:"Beneficiaries"}).click();
+  await expect(page.locator(".row")).toHaveCount(4);
+  await page.getByRole("button", {name:"Activity"}).click();
+  await expect(page.locator(".row")).toHaveCount(16);
+});

@@ -110,7 +110,7 @@ class Security {
                 throws ServletException, IOException {
             String path = req.getServletPath();
             if (path.startsWith("/api/")) {
-                boolean login = path.equals("/api/auth/login") || path.equals("/api/auth/register");
+                boolean login = path.equals("/api/auth/demo") || path.equals("/api/auth/login") || path.equals("/api/auth/register");
                 long now = System.currentTimeMillis()/60000;
                 String key = "ledgerx:limit:"+now+":"+login+":"+req.getRemoteAddr();
                 long count;
