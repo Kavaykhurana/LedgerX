@@ -315,7 +315,7 @@ dialog::backdrop {
     position: absolute;
     right: 0;
     top: 44px;
-    width: 36%;
+    width: min(36%, calc(100% - 232px));
   }
   .auth h1 {
     margin: 16px 0 0;
@@ -326,6 +326,7 @@ dialog::backdrop {
     display: none;
   }
   .hero > div {
+    width: 100%;
     max-width: 100%;
   }
   .panel,
@@ -358,12 +359,27 @@ dialog::backdrop {
   .heading {
     gap: 8px;
   }
+  .hero button {
+    padding-inline: 6px;
+  }
   .hero .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
   .hero button:only-child {
     grid-column: span 2;
+  }
+}
+@media (max-width: 380px) {
+  .auth img {
+    display: none;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hero h2 {
+    font-size: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

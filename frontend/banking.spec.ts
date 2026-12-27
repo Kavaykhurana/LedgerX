@@ -11,7 +11,11 @@ test("register, fund, reject overdraft, transfer, refund, export and sign out", 
   await click("Create a profile");
   await fill("Email", randomUUID() + "@example.com");
   await fill("Password", randomUUID());
+  await page.route("**/api/accounts", route => route.abort(), { times: 1 });
   await click("Register");
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load");
+  await expect(page.locator(".hero")).toHaveCount(0);
+  await click("Try again");
   await click("Open your first account");
   await fill("Name", "Everyday");
   await click("Confirm");
@@ -29,11 +33,29 @@ test("register, fund, reject overdraft, transfer, refund, export and sign out", 
   await click("Confirm");
   await expect(page.getByRole("alert")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const keys: string[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/api/payments") && request.method() === "POST")
+      keys.push(request.headers()["idempotency-key"]);
+  });
+  await page.route("**/api/payments", route => route.abort(), { times: 1 });
+  await click("Transfer");
+  await fill("Destination account ID", id);
+  await fill("Amount", "20");
+  await click("Confirm");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await click("Activity");
+  await Promise.all([page.waitForEvent("download"), click("Full statement")]);
+  await click("Overview");
   await click("Transfer");
   await fill("Destination account ID", id);
   await fill("Amount", "20");
   await click("Confirm");
   await expect(savings).toContainText("₹20.00");
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
   if (process.env.CAPTURE) await page.screenshot({path: "../docs/" + (test.info().project.name === "mobile" ? "mobile" : "dashboard") + ".png", fullPage:true});
   await page
     .locator(".row")
@@ -50,7 +72,11 @@ test("register, fund, reject overdraft, transfer, refund, export and sign out", 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
+  await savings.click();
+  await expect(page.getByLabel("Filter account")).toHaveValue(id);
+  await click("Overview");
   await click("Activity");
+  await expect(page.getByLabel("Filter account")).toHaveValue("");
   const download = page.waitForEvent("download");
   await click("Full statement");
   expect((await download).suggestedFilename()).toBe("ledgerx.csv");

@@ -177,6 +177,7 @@ function Workspace({
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState(false);
   const [success, setSuccess] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [action, open] = useState("");
@@ -186,6 +187,7 @@ function Workspace({
   const retry = useRef({ body: "", key: "" });
   async function load() {
     setLoading(true);
+    setError("");
     try {
       if (customer) {
         const [a, p, b, s] = await Promise.all([
@@ -199,8 +201,9 @@ function Workspace({
         setPayees(b);
         setSchedules(s);
       } else setOps(await api<Ops>("ops"));
-    } catch (e) {
-      setError((e as Error).message);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -230,6 +233,11 @@ function Workspace({
   useEffect(() => {
     if (action) dialog.current?.showModal();
   }, [action]);
+  function dismiss() {
+    if (busy) return;
+    setError("");
+    open("");
+  }
   function show(name: string, p?: Payment) {
     select(p);
     open(name);
@@ -243,10 +251,12 @@ function Workspace({
     setSuccess("");
     try {
       await task();
-      retry.current = { body: "", key: "" };
-      open("");
-      setSuccess(message);
-      if (message) await load();
+      if (message) {
+        retry.current = { body: "", key: "" };
+        open("");
+        setSuccess(message);
+        await load();
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -355,6 +365,7 @@ function Workspace({
                 key={p}
                 aria-current={page === p ? "page" : undefined}
                 onClick={() => {
+                  if (p === "Activity") setFilter("");
                   go(p);
                   setSuccess("");
                   setError("");
@@ -403,6 +414,11 @@ function Workspace({
         {pollError && <p role="alert">Notifications unavailable. Retrying…</p>}
         {loading ? (
           <p role="status">Updating ledger…</p>
+        ) : loadFailed ? (
+          <section className="panel">
+            <p role="alert">Couldn’t load the latest ledger data.</p>
+            <button onClick={load}>Try again</button>
+          </section>
         ) : (
           <>
             {page === "Overview" && (
@@ -638,12 +654,12 @@ function Workspace({
           aria-labelledby="action"
           onCancel={(e) => {
             e.preventDefault();
-            if (!busy) open("");
+            dismiss();
           }}
         >
           <div className="heading">
             <h2 id="action">{action}</h2>
-            <button aria-label="Close" disabled={busy} onClick={() => open("")}>
+            <button aria-label="Close" disabled={busy} onClick={dismiss}>
               <X />
             </button>
           </div>

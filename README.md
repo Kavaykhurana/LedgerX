@@ -1,5 +1,7 @@
 # LedgerX
 
+**[Open the live demo](https://ledgerx-kavay-z7st.onrender.com)** · The free Render instance can take a few minutes to wake up.
+
 A banking simulator for studying concurrent transfers, double-entry accounting and event delivery. All amounts are simulated INR. Use fictional details only. External payments book against a clearing leg and never contact a bank.
 
 [Desktop](docs/dashboard.png) · [Mobile](docs/mobile.png) · [Architecture decisions](docs/decisions.md) · [Interview guide](docs/interview.md) · [Benchmark output](docs/benchmark.txt)
