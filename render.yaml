@@ -16,9 +16,11 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: JAVA_TOOL_OPTIONS
-        value: "-Xmx240m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+        value: "-XX:TieredStopAtLevel=1 -Xmx240m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
       - key: LEDGER_SECRET
         generateValue: true
+      - key: PGDATABASE
+        fromDatabase: {name: ledgerx-db, property: database}
       - key: PGHOST
         fromDatabase: {name: ledgerx-db, property: host}
       - key: SPRING_DATASOURCE_USERNAME

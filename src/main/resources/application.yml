@@ -25,4 +25,4 @@ spring.config.activate.on-profile: prod
 ledger.secure-cookie: true
 server.forward-headers-strategy: native
 spring.datasource.hikari.maximum-pool-size: 5
-spring.datasource.url: jdbc:postgresql://${PGHOST}:5432/ledgerx
+spring.datasource.url: jdbc:postgresql://${PGHOST}:5432/${PGDATABASE:ledgerx}

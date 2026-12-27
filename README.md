@@ -119,7 +119,7 @@ All conservation checks passed. In a separate simultaneous-start regression, 12 
 
 ## Deployment
 
-Connect the repository as a Render Blueprint using [render.yaml](render.yaml). Review the free PostgreSQL and Docker service plan before applying. The blueprint generates a signing secret, injects database credentials and uses the internal database hostname. The React bundle ships in the application image. Verify the health path `/api/auth/options` and register a fictional customer to check database writes.
+Connect the repository as a Render Blueprint using [render.yaml](render.yaml). Review the free PostgreSQL and Docker service plan before applying. The blueprint generates a signing secret, injects database credentials and uses the generated PGHOST and PGDATABASE values. The React bundle ships in the application image. Verify the health path `/api/auth/options` and register a fictional customer to check database writes.
 
 GitHub Actions runs verification on pull requests and main pushes. Render is configured to deploy after passing checks. The optional version-tag release job requires a RENDER_DEPLOY_HOOK secret in the production environment. Leave it unset unless using tag releases.
 
