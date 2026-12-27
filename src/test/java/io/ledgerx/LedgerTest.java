@@ -6,42 +6,54 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
+import org.junit.jupiter.api.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties={"ledger.events=false","ledger.redis=false","management.server.port=0","OPENAI_API_KEY="})
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class LedgerTest {
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        if (System.getenv("LEDGER_TEST_URL") != null) {
-            registry.add("spring.datasource.url", () -> System.getenv("LEDGER_TEST_URL"));
-            registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("LEDGER_TEST_USER","postgres"));
-            registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("LEDGER_TEST_PASSWORD",""));
-        } else {
-            var pg = new PostgreSQLContainer("postgres:16-alpine");
+    private PostgreSQLContainer pg;
+    private org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext app;
+    private Ledger ledger;
+    private RecurringPayments runner;
+    private JdbcTemplate db;
+    private TransactionTemplate tx;
+    private ObjectMapper mapper;
+    private int port;
+
+    @BeforeAll void start() {
+        String url = System.getenv("LEDGER_TEST_URL");
+        String username = System.getenv().getOrDefault("LEDGER_TEST_USER","postgres");
+        String password = System.getenv().getOrDefault("LEDGER_TEST_PASSWORD","");
+        if (url == null) {
+            pg = new PostgreSQLContainer("postgres:16-alpine");
             pg.start();
-            registry.add("spring.datasource.url",pg::getJdbcUrl);
-            registry.add("spring.datasource.username",pg::getUsername);
-            registry.add("spring.datasource.password",pg::getPassword);
+            url = pg.getJdbcUrl();
+            username = pg.getUsername();
+            password = pg.getPassword();
         }
+        app = (org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext)
+                org.springframework.boot.SpringApplication.run(LedgerX.class, "--server.port=0",
+                "--management.server.port=0","--ledger.events=false","--ledger.redis=false","--OPENAI_API_KEY=",
+                "--spring.profiles.active=test","--spring.datasource.url="+url,
+                "--spring.datasource.username="+username,"--spring.datasource.password="+password);
+        port = app.getWebServer().getPort();
+        ledger = app.getBean(Ledger.class);
+        runner = app.getBean(RecurringPayments.class);
+        db = app.getBean(JdbcTemplate.class);
+        tx = app.getBean(TransactionTemplate.class);
+        mapper = app.getBean(ObjectMapper.class);
     }
 
-    @Autowired Ledger ledger;
-    @Autowired RecurringPayments runner;
-    @Autowired JdbcTemplate db;
-    @Autowired TransactionTemplate tx;
-    @Autowired ObjectMapper mapper;
-    @LocalServerPort int port;
+    @AfterAll void stop() {
+        if (app != null) app.close();
+        if (pg != null) pg.stop();
+    }
+
     private final HttpClient client = HttpClient.newHttpClient();
 
     private HttpResponse<String> call(String path, String token, Object body, int expected, String... headers) throws Exception {
