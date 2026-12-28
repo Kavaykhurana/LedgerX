@@ -4,6 +4,7 @@ export type Payee = { id: string; name: string; destination: string };
 export type Payment = {
   id: string;
   kind: string;
+  originalKind?: string;
   amount: number;
   accountId: string;
   targetId: string;

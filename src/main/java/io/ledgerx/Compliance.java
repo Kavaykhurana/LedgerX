@@ -45,8 +45,11 @@ class Compliance {
         var total = rows.stream().map(r->new BigDecimal(r.get("amount").toString())).reduce(BigDecimal.ZERO,BigDecimal::add);
         var counts = rows.stream().collect(java.util.stream.Collectors.groupingBy(
                 r -> r.get("kind")+" / "+r.get("status"),TreeMap::new,java.util.stream.Collectors.counting()));
+        var indicators = new ArrayList<>(counts.entrySet().stream().limit(counts.size()>10 ? 9 : 10)
+                .map(e->e.getKey()+" — "+e.getValue()+" at or above INR 50,000").toList());
+        if (counts.size()>10) indicators.add((counts.size()-9)+" additional categories included in the total.");
         return new Findings(rows.size()+" matching alerts totalling INR "+total+" gross in the latest 50 alerts.",
-                counts.entrySet().stream().map(e->e.getKey()+" — "+e.getValue()+" at or above INR 50,000").toList(),
+                indicators,
                 rows.isEmpty() ? "No matching activity to review." : "Verify payment purpose and check for compensating entries before escalation.")
                 .result("Local rules");
     }

@@ -96,6 +96,8 @@ Staff can query the latest 50 payments of at least ₹50,000. Local rules filter
 
 ## Verification
 
+See the [deep test report](docs/deep-test-report.md) for the full feature matrix, reproduced defects, fixes and external-service limits.
+
 Use Java 21, Docker and Node 24. The integration suite launches an isolated PostgreSQL 16 Testcontainer and a real HTTP server. Do not point LEDGER_TEST_URL at shared data.
 
 ```sh
@@ -105,7 +107,7 @@ docker compose up -d --build --wait
 docker compose run --rm --no-deps k6
 ```
 
-Nine JUnit 5 tests cover concurrent overspending, journal balance, rollback, replay, staff roles, refresh reuse, throttling, authorization, scheduled execution, reconciliation, fallback analysis and mocked broker/database failures. Mockito isolates failed sends and consumer errors. Two Playwright projects exercise registration, deposits, overdraft rejection, transfer, refund, session restoration, CSV download and logout on desktop and a 375 px viewport.
+Nineteen JUnit 5 tests cover concurrent overspending, journal balance, rollback, replay, staff roles, refresh reuse, throttling, authorization, scheduled execution, reconciliation, fallback analysis and mocked broker/database failures. Mockito isolates failed sends and consumer errors. Two Playwright projects exercise registration, deposits, overdraft rejection, transfer, refund, session restoration, CSV download and logout on desktop and a 375 px viewport.
 
 ### Measured local results
 

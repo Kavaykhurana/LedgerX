@@ -320,7 +320,7 @@ dialog::backdrop {
   .auth h1 {
     margin: 16px 0 0;
   }
-  .auth p,
+  .auth > section > p,
   .hero img,
   .icon {
     display: none;

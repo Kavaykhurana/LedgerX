@@ -64,6 +64,7 @@ function App() {
       .catch(() => {});
     const expired = () => {
       setUser(null);
+      setSignup(false);
       setError("Session expired. Sign in again.");
     };
     window.addEventListener("expired", expired);
@@ -74,6 +75,7 @@ function App() {
     setError("");
     try {
       setUser(await authenticate(action, data));
+      setSignup(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -318,6 +320,10 @@ function Workspace({
   );
   const own = (id: string) => accounts.some(a => a.id === id);
   function direction(p: Payment) {
+    if (p.kind === "REFUND" || p.kind === "REVERSE") {
+      if (p.originalKind === "DEPOSIT") return -1;
+      if (p.originalKind === "EXTERNAL" || p.originalKind === "WITHDRAWAL") return 1;
+    }
     if (p.kind === "DEPOSIT") return 1;
     if (p.kind === "EXTERNAL" || p.kind === "WITHDRAWAL") return -1;
     if (p.kind === "TRANSFER") return Number(own(p.targetId)) - Number(own(p.accountId));

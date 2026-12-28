@@ -21,6 +21,17 @@ class FailureTest {
         assertEquals(1,((List<?>)result.get("indicators")).size());
     }
 
+    @Test void localComplianceHandlesAllPaymentAndStatusCategories() {
+        List<Map<String,Object>> alerts = new ArrayList<>();
+        for (String kind : List.of("DEPOSIT","WITHDRAWAL","TRANSFER","EXTERNAL"))
+            for (String status : List.of("POSTED","REFUNDED","REVERSED"))
+                alerts.add(Map.of("kind",kind,"status",status,"amount",50000));
+        var result = new Compliance("").analyze("Review all activity", alerts);
+        assertTrue(result.get("summary").toString().startsWith("12 matching"));
+        assertEquals(10, ((List<?>)result.get("indicators")).size());
+        assertTrue(result.get("indicators").toString().contains("additional categories"));
+    }
+
     @Test void consumerPropagatesDatabaseFailureForRetry() {
         var ledger = mock(Ledger.class);
         var listener = new PaymentEvents(null,null,ledger);

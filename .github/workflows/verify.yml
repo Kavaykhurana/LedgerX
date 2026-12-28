@@ -31,6 +31,7 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:18080
       - run: docker compose run --rm --no-deps k6
+      - run: python3 ops/deep-check.py --outages
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail=80 app kafka
       - if: always()

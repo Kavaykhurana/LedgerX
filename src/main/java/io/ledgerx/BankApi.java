@@ -84,7 +84,8 @@ public class BankApi {
     }
 
     private static final String HISTORY = """
-        select p.id,p.kind,p.account_id as "accountId",p.target_id as "targetId",p.amount,
+        select p.id,p.kind,p.account_id as "accountId",coalesce(p.target_id,(select original.target_id from payments original where original.id=p.original_id)) as "targetId",
+               (select original.kind from payments original where original.id=p.original_id) as "originalKind",p.amount,
                p.created_at as "createdAt",p.status,p.reference from payments p
         """;
 
