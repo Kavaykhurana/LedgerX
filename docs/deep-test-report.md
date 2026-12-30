@@ -1,14 +1,6 @@
 # LedgerX end-to-end verification
 
-Three independent agents examined customer journeys, backend financial/security controls, and staff/distributed operations. The primary agent integrated fixes and owns the final verification.
-
-## Final integrated results
-
-The final primary-agent run passed all 19 Java tests against isolated PostgreSQL and all 16 desktop/mobile browser scenarios in 47.2 seconds. It includes regression checks for the six defects above. Frontend dependency audit reported zero vulnerabilities. Real external OAuth and AI-provider callbacks remain outside this result.
-
-Earlier attempts failed when the local Docker runtime was stopped or unavailable. After restoring the test runtime, the remaining two mobile failures revealed hidden authentication errors and passed after the CSS correction.
-
-The final operational script also passed. Paused Redis returned HTTP 503 in 2.01 seconds and recovered after unpause. A payment committed during Kafka outage, retained a pending outbox row and delivered its notification after recovery. Scheduler success/failure, event replay/DLT, Swagger, Grafana and Prometheus checks passed. All six local services were restored.
+The suite covers customer journeys, financial controls, staff permissions and distributed operations. Results below describe a recorded local run. See [GitHub Actions](https://github.com/Kavaykhurana/LedgerX/actions/workflows/verify.yml) for the latest execution.
 
 ## Reproduced defects and corrections
 
@@ -39,7 +31,7 @@ Network error tests deliberately intercept requests in an isolated browser conte
 
 ## Final integrated results
 
-The final primary-agent run passed all 19 Java tests against isolated PostgreSQL and all 16 desktop/mobile browser scenarios in 47.2 seconds. It includes regression checks for the six defects above. Frontend dependency audit reported zero vulnerabilities. Real external OAuth and AI-provider callbacks remain outside this result.
+The recorded run passed all 19 Java tests against isolated PostgreSQL and all 16 desktop/mobile browser scenarios in 47.2 seconds. It includes regression checks for the six defects above. Frontend dependency audit reported zero vulnerabilities. Real external OAuth and AI-provider callbacks remain outside this result.
 
 Earlier attempts failed when the local Docker runtime was stopped or unavailable. After restoring the test runtime, the remaining two mobile failures revealed hidden authentication errors and passed after the CSS correction.
 

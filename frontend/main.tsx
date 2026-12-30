@@ -190,6 +190,15 @@ function Workspace({
   const [action, open] = useState("");
   const [selected, select] = useState<Payment>();
   const [filter, setFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
+  function resetFilters(account = "") {
+    setFilter(account);
+    setQuery("");
+    setKind("");
+    setStatus("");
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const retry = useRef({ body: "", key: "" });
   async function load() {
@@ -243,6 +252,7 @@ function Workspace({
   function dismiss() {
     if (busy) return;
     setError("");
+    dialog.current?.close();
     open("");
   }
   function show(name: string, p?: Payment) {
@@ -260,6 +270,7 @@ function Workspace({
       await task();
       if (message) {
         retry.current = { body: "", key: "" };
+        dialog.current?.close();
         open("");
         setSuccess(message);
         await load();
@@ -311,23 +322,36 @@ function Workspace({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  const names = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const a of accounts) counts.set(a.name, (counts.get(a.name) ?? 0) + 1);
+  for (const a of accounts)
+    names.set(a.id, counts.get(a.name)! > 1 ? a.name + " · " + a.id.slice(-8) : a.name);
   const name = (id: string) =>
-    accounts.find((a) => a.id === id)?.name ||
-    payees.find((b) => b.id === id)?.name ||
-    id?.slice(-8);
-  const filtered = payments.filter(
-    (p) => !filter || filter === p.accountId || filter === p.targetId,
+    names.get(id) || payees.find((b) => b.id === id)?.name || id?.slice(-8);
+  const route = (p: Payment) => {
+    if (!p.targetId) return name(p.accountId);
+    const [from, to] = p.originalKind ? [p.targetId, p.accountId] : [p.accountId, p.targetId];
+    return name(from) + " → " + name(to);
+  };
+  const canCorrect = (p: Payment) =>
+    p.status === "POSTED" && kinds.includes(label(p.kind)) &&
+    names.has(p.accountId) && (p.kind !== "TRANSFER" || names.has(p.targetId));
+  const search = query.trim().toLowerCase();
+  const filtered = payments.filter((p) =>
+    (!filter || filter === p.accountId || filter === p.targetId) &&
+    (!kind || kind === p.kind) && (!status || status === p.status) &&
+    (!search || [p.id, p.reference, route(p), p.kind, p.amount, money(p.amount)]
+      .join(" ").toLowerCase().includes(search))
   );
-  const own = (id: string) => accounts.some(a => a.id === id);
-  function direction(p: Payment) {
-    if (p.kind === "REFUND" || p.kind === "REVERSE") {
-      if (p.originalKind === "DEPOSIT") return -1;
-      if (p.originalKind === "EXTERNAL" || p.originalKind === "WITHDRAWAL") return 1;
-    }
-    if (p.kind === "DEPOSIT") return 1;
-    if (p.kind === "EXTERNAL" || p.kind === "WITHDRAWAL") return -1;
-    if (p.kind === "TRANSFER") return Number(own(p.targetId)) - Number(own(p.accountId));
-    return 0;
+  // Internal transfers are neutral across all accounts, signed on each account.
+  function direction(p: Payment, account = "") {
+    const original = p.originalKind || p.kind;
+    const includes = (id: string) => account ? account === id : names.has(id);
+    const sign = original === "TRANSFER"
+      ? Number(includes(p.targetId)) - Number(includes(p.accountId))
+      : original === "DEPOSIT" ? 1 : -1;
+    return p.originalKind ? -sign : sign;
   }
   const weeks = [0, 0, 0, 0];
   for (const p of payments) {
@@ -339,37 +363,35 @@ function Workspace({
   const upcoming = schedules.find(s => s.status === "ACTIVE");
   const history = (rows: Payment[]) =>
     rows.length ? (
-      rows.map((p) => (
-        <div className="row" key={p.id}>
-          <span className="icon">
-            <ArrowRightLeft />
-          </span>
-          <div className="grow">
-            <strong>
-              {label(p.kind)} · {name(p.accountId)}
-              {p.targetId && " → " + name(p.targetId)}
+      rows.map((p) => {
+        const sign = direction(p, page === "Activity" ? filter : "");
+        return (
+          <div className="row" key={p.id}>
+            <span className="icon">
+              {sign > 0 ? <ArrowDownLeft /> : sign < 0 ? <ArrowUpRight /> : <ArrowRightLeft />}
+            </span>
+            <div className="grow">
+              <strong>
+                {label(p.kind)} · {route(p)}
+              </strong>
+              <small>
+                {date(p.createdAt)} · {label(p.status)}
+              </small>
+              {p.reference && <small>{p.reference}</small>}
+              {!customer && <small>{p.id}</small>}
+            </div>
+            <strong className={sign > 0 ? "credit" : ""}>
+              {sign > 0 ? "+" : sign < 0 ? "−" : ""}{money(p.amount)}
             </strong>
-            <small>
-              {date(p.createdAt)} · {label(p.status)}
-            </small>
-            {p.reference && <small>{p.reference}</small>}
-            {!customer && <small>{p.id}</small>}
-          </div>
-          <strong className={direction(p) > 0 ? "credit" : ""}>
-            {direction(p) > 0 ? "+" : direction(p) < 0 ? "−" : ""}{money(p.amount)}
-          </strong>
-          {customer &&
-            p.status === "POSTED" &&
-            (p.kind !== "TRANSFER" ||
-              accounts.some((a) => a.id === p.targetId)) &&
-            kinds.includes(label(p.kind)) &&
-            accounts.some((a) => a.id === p.accountId) && (
-              <button onClick={() => show("Details", p)}>Details</button>
+            {customer && (
+              <button aria-description={route(p) + ", " + money(p.amount) + ", " + date(p.createdAt)}
+                onClick={() => show("Details", p)}>Details</button>
             )}
-        </div>
-      ))
+          </div>
+        );
+      })
     ) : (
-      <p>No payments to display.</p>
+      <p>{payments.length && page === "Activity" ? "No payments match these filters." : "No payments to display."}</p>
     );
   const alert = error && <p role="alert">{error}</p>;
   const addPayee = (
@@ -393,7 +415,7 @@ function Workspace({
                 key={p}
                 aria-current={page === p ? "page" : undefined}
                 onClick={() => {
-                  if (p === "Activity") setFilter("");
+                  if (p === "Activity") resetFilters();
                   go(p);
                   setSuccess("");
                   setError("");
@@ -524,7 +546,7 @@ function Workspace({
                       className="panel account"
                       key={a.id}
                       onClick={() => {
-                        setFilter(a.id);
+                        resetFilters(a.id);
                         go("Activity");
                       }}
                     >
@@ -550,32 +572,50 @@ function Workspace({
                   {page === "Overview" ? (
                     <button
                       onClick={() => {
-                        setFilter("");
+                        resetFilters();
                         go("Activity");
                       }}
                     >
                       View all →
                     </button>
                   ) : (
-                    <>
-                      <select
-                        aria-label="Filter account"
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                      >
-                        <option value="">All accounts</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button disabled={busy} onClick={() => run(download)}>
-                        <Download /> Full statement
-                      </button>
-                    </>
+                    <button disabled={busy} onClick={() => run(download)}>
+                      <Download /> Full statement
+                    </button>
                   )}
                 </div>
+                {page === "Activity" && (
+                  <>
+                    <div className="filters">
+                      <label>Search payments
+                        <input type="search" placeholder="Name, reference, amount or ID"
+                          value={query} onChange={(e) => setQuery(e.target.value)} />
+                      </label>
+                      <label>Account
+                        <select aria-label="Filter account" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                          <option value="">All accounts</option>
+                          {accounts.map((a) => <option key={a.id} value={a.id}>{name(a.id)}</option>)}
+                        </select>
+                      </label>
+                      <label>Type
+                        <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                          <option value="">All types</option>
+                          {[...kinds, "Refund", "Reverse"].map(k => <option key={k} value={k.toUpperCase()}>{k}</option>)}
+                        </select>
+                      </label>
+                      <label>Status
+                        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                          <option value="">All statuses</option>
+                          {["POSTED", "REFUNDED", "REVERSED"].map(k => <option key={k} value={k}>{label(k)}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="heading results">
+                      <small aria-live="polite">{filtered.length} of {payments.length} payments · CSV includes all accounts and payments</small>
+                      {(query || filter || kind || status) && <button onClick={() => resetFilters()}>Clear filters</button>}
+                    </div>
+                  </>
+                )}
                 {history(page === "Overview" ? payments.slice(0, 5) : filtered)}
               </section>
             )}
@@ -620,7 +660,8 @@ function Workspace({
                       </div>
                       {money(s.amount)}
                       {s.status === "ACTIVE" && (
-                        <button onClick={() => show("Cancel schedule", s)}>
+                        <button aria-description={name(s.accountId) + ", " + money(s.amount) + ", " + date(s.nextRun)}
+                          onClick={() => show("Cancel schedule", s)}>
                           Cancel
                         </button>
                       )}
@@ -726,15 +767,23 @@ function Workspace({
             )
           ) : action === "Details" && selected ? (
             <>
-              <p>
-                {label(selected.kind)} · {money(selected.amount)}
-              </p>
-              <small>{selected.id}</small>
+              <section className="receipt">
+                <strong>LedgerX · Simulated payment</strong>
+                <h3>{money(selected.amount)}</h3>
+                <dl>
+                  <dt>Type</dt><dd>{label(selected.kind)}</dd>
+                  <dt>Status</dt><dd>{label(selected.status)}</dd>
+                  <dt>Date</dt><dd>{date(selected.createdAt)}</dd>
+                  <dt>Account</dt><dd>{route(selected)}</dd>
+                  {selected.reference && <><dt>Reference</dt><dd>{selected.reference}</dd></>}
+                  <dt>Payment ID</dt><dd>{selected.id}</dd>
+                </dl>
+                <small>Simulation only. No funds moved through a real bank.</small>
+              </section>
               <div className="actions">
-                {["Reverse", "Refund"].map((k) => (
-                  <button key={k} onClick={() => open(k)}>
-                    {k}
-                  </button>
+                <button className="primary" onClick={() => window.print()}>Print / Save PDF</button>
+                {canCorrect(selected) && ["Reverse", "Refund"].map((k) => (
+                  <button key={k} onClick={() => open(k)}>{k}</button>
                 ))}
               </div>
             </>
@@ -744,7 +793,7 @@ function Workspace({
               {addPayee}
             </>
           ) : (
-            <form onSubmit={submit} key={action}>
+            <form onSubmit={submit} key={action} onChange={() => setError("")}>
               {selected ? (
                 <p>
                   {action} {money(selected.amount)} for{" "}
@@ -770,7 +819,7 @@ function Workspace({
                     <select name="accountId">
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.name} · {money(a.balance)}
+                          {name(a.id)} · {money(a.balance)}
                         </option>
                       ))}
                     </select>
@@ -799,7 +848,7 @@ function Workspace({
                       <datalist id="accounts">
                         {accounts.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.name}
+                            {name(a.id)}
                           </option>
                         ))}
                       </datalist>

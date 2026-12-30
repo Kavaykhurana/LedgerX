@@ -5,7 +5,7 @@
   color: #111;
   background: #f6f5f4;
   --rule: 1px solid rgb(0 0 0/0.09);
-  --blue: #0075de;
+  --blue: #006aca;
 }
 * {
   box-sizing: border-box;
@@ -253,7 +253,7 @@ label {
 input,
 textarea,
 select {
-  border-color: #a6a6a6;
+  border-color: #888;
   max-width: 100%;
   background: white;
   font-size: 16px;
@@ -404,4 +404,46 @@ button.upcoming { flex-wrap: wrap; justify-content: flex-start; text-align: left
 .upcoming strong { margin-left: auto; }
 @media (max-width: 1120px) {
   .hero > .spending { width: 100%; border-top: var(--rule); padding-top: 16px; }
+}
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0 12px;
+}
+.filters input, .filters select { width: 100%; min-height: 46px; }
+.results { min-height: 42px; }
+.row strong, .account h3, .receipt h3 { font-variant-numeric: tabular-nums; }
+.receipt dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 12px 20px;
+  font-size: 14px;
+  border-block: var(--rule);
+  padding-block: 18px;
+}
+.receipt dt { color: #615d59; }
+.receipt dd { margin: 0; text-align: right; }
+@media (max-width: 900px) {
+  .filters { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .filters { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .filters label:nth-child(-n+2) { grid-column: 1 / -1; }
+  .filters select { padding-inline: 6px; }
+  .results small { flex: 1 1 160px; }
+  .row .grow { flex-basis: 100%; }
+  .row button { margin-left: auto; }
+}
+@media print {
+  body:has(.receipt), dialog:has(.receipt) { background: white; }
+  body:has(.receipt) :is(header, main), dialog:has(.receipt) :is(.heading, .actions) { display: none; }
+  dialog:has(.receipt) {
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+  }
+  dialog::backdrop { background: transparent; }
 }
